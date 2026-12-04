@@ -11,6 +11,12 @@
   const STORAGE_ACTIVE_USER = "bianca_active_user_v1";
   const STORAGE_SB = "bianca_supabase_cfg_v1";
 
+  // Pre-configured Supabase Live-Sync (public client-side publishable key)
+  const DEFAULT_SUPABASE_CONFIG = {
+    url: "https://ntmqudrzqnjvryxdnnut.supabase.co",
+    key: "sb_publishable_u1d_rm6xcBdBHDkq-1wvHQ_21v3k2aE"
+  };
+
   const CATEGORIES = [
     "Alle",
     "Kulinarik",
@@ -414,7 +420,13 @@ create policy "Public delete date photos"
     }
 
     const saved = localStorage.getItem(STORAGE_SB);
-    if (!saved) return null;
+    if (saved === "disconnected") return null;
+    if (!saved) {
+      if (DEFAULT_SUPABASE_CONFIG && DEFAULT_SUPABASE_CONFIG.url && DEFAULT_SUPABASE_CONFIG.key) {
+        return { ...DEFAULT_SUPABASE_CONFIG };
+      }
+      return null;
+    }
     try {
       const parsed = JSON.parse(saved);
       if (parsed && parsed.url && parsed.key) return parsed;
@@ -543,7 +555,7 @@ create policy "Public delete date photos"
     state.supabase = null;
     state.realtimeChannel = null;
     state.sbConfig = null;
-    localStorage.removeItem(STORAGE_SB);
+    localStorage.setItem(STORAGE_SB, "disconnected");
     state.dates = loadLocalDates();
     setSyncStatus("local");
     renderAll();
@@ -1408,16 +1420,22 @@ create policy "Public delete date photos"
     dom.sbInviteBtn.addEventListener("click", async () => {
       if (!state.sbConfig) return;
       const invite = new URL(window.location.origin + window.location.pathname);
-      invite.searchParams.set("sb_url", state.sbConfig.url);
-      invite.searchParams.set("sb_key", state.sbConfig.key);
+      const isDefault =
+        DEFAULT_SUPABASE_CONFIG &&
+        state.sbConfig.url === DEFAULT_SUPABASE_CONFIG.url &&
+        state.sbConfig.key === DEFAULT_SUPABASE_CONFIG.key;
+      if (!isDefault) {
+        invite.searchParams.set("sb_url", state.sbConfig.url);
+        invite.searchParams.set("sb_key", state.sbConfig.key);
+      }
       if (state.partnerName && state.partnerName !== "Ich") {
         invite.searchParams.set("partner", state.partnerName);
       }
       try {
         await navigator.clipboard.writeText(invite.toString());
-        showToast("Einladungslink kopiert — einfach an Bianca schicken!");
+        showToast("Link kopiert — einfach an Bianca schicken!");
       } catch {
-        window.prompt("Einladungslink kopieren:", invite.toString());
+        window.prompt("Link kopieren:", invite.toString());
       }
     });
 
