@@ -486,7 +486,56 @@ create policy "Public delete date photos"
       state.sbConfig = { url, key };
       localStorage.setItem(STORAGE_SB, JSON.stringify(state.sbConfig));
 
-      state.dates = (data || []).map((row) => ({
+      let rows = data || [];
+
+      // Auto-migrate any custom local dates created before Live-Sync connected
+      const migratedKey = "bianca_auto_migrated_v1";
+      if (!localStorage.getItem(migratedKey)) {
+        try {
+          const rawLocal = localStorage.getItem(STORAGE_DATES);
+          if (rawLocal) {
+            const localItems = JSON.parse(rawLocal);
+            const starterIds = new Set(STARTER_DATES.map((d) => d.id));
+            const remoteIds = new Set(rows.map((d) => d.id));
+            const customLocal = (Array.isArray(localItems) ? localItems : []).filter(
+              (d) => d && d.id && !starterIds.has(d.id) && !remoteIds.has(d.id)
+            );
+            if (customLocal.length > 0) {
+              const toUpsert = customLocal.map((d) => ({
+                id: d.id,
+                title: d.title,
+                category: d.category || "Kulinarik",
+                location: d.location || "",
+                budget: d.budget || "€€",
+                notes: d.notes || "",
+                vote_bianca: Boolean(d.vote_bianca),
+                vote_partner: Boolean(d.vote_partner),
+                is_done: Boolean(d.is_done),
+                done_date: d.done_date || null,
+                rating: d.rating || null,
+                photos: normalizePhotos(d.photos),
+                created_by: d.created_by || "bianca"
+              }));
+              const { error: upErr } = await client
+                .from("dates")
+                .upsert(toUpsert, { onConflict: "id" });
+              if (!upErr) {
+                const refreshed = await client
+                  .from("dates")
+                  .select("*")
+                  .order("created_at", { ascending: false });
+                if (refreshed.data) rows = refreshed.data;
+                showToast(`${customLocal.length} lokales Date automatisch synchronisiert!`);
+              }
+            }
+          }
+          localStorage.setItem(migratedKey, "1");
+        } catch {
+          // Ignore local parse errors
+        }
+      }
+
+      state.dates = rows.map((row) => ({
         ...row,
         photos: normalizePhotos(row.photos)
       }));
