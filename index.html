@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Unsere Date-Liste — Für Bianca</title>
+  <meta name="description" content="Gemeinsame Date-Liste für Bianca mit Supabase Live-Sync, Beide-dafür-Voting, Sternebewertung, Foto-Upload und Zufalls-Date." />
+  <meta name="theme-color" content="#FAF6F0" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Date-Liste" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <!-- Top Bar -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#top" aria-label="Unsere Date-Liste">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+          </svg>
+        </span>
+        <span class="brand-text">Für Bianca</span>
+      </a>
+
+      <div class="topbar-controls">
+        <div class="user-switcher" role="group" aria-label="Aktives Profil wählen">
+          <button type="button" id="switch-bianca" class="user-pill active" data-user="bianca">Bianca</button>
+          <button type="button" id="switch-partner" class="user-pill" data-user="partner">Ich</button>
+          <button type="button" id="edit-partner-name-btn" class="user-edit-btn" title="Eigenen Namen anpassen" aria-label="Eigenen Namen anpassen">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+            </svg>
+          </button>
+        </div>
+
+        <button type="button" id="open-sync-btn" class="sync-btn" data-status="local">
+          <span class="sync-dot" aria-hidden="true"></span>
+          <span id="sync-status-label">Lokal · Sync einrichten</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main id="top" class="container">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="hero-copy">
+        <h1>Unsere Date-Liste</h1>
+        <p class="hero-subtitle">Ideen sammeln, gemeinsam abstimmen, Erinnerungen festhalten — und bei Unentschlossenheit einfach drehen.</p>
+        <div class="stats-row" aria-live="polite">
+          <span class="stat-item"><span id="stat-total" class="stat-value">0</span> Ideen</span>
+          <span class="stat-sep" aria-hidden="true">·</span>
+          <span class="stat-item"><span id="stat-matches" class="stat-value">0</span> Beide dafür</span>
+          <span class="stat-sep" aria-hidden="true">·</span>
+          <span class="stat-item"><span id="stat-done" class="stat-value">0</span> Erlebt</span>
+        </div>
+      </div>
+
+      <div class="hero-actions">
+        <button type="button" id="open-roulette-btn" class="btn btn-secondary">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.3" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/>
+          </svg>
+          Zufalls-Date
+        </button>
+        <button type="button" id="open-add-btn" class="btn btn-primary">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+          Neues Date
+        </button>
+      </div>
+    </section>
+
+    <!-- Toolbar -->
+    <section class="toolbar" aria-label="Filter und Suche">
+      <div class="toolbar-row">
+        <div class="tabs" role="tablist" aria-label="Status-Filter">
+          <button type="button" id="tab-all" class="tab-btn active" role="tab" aria-selected="true" data-filter="all">
+            Alle <span id="count-all" class="tab-count">0</span>
+          </button>
+          <button type="button" id="tab-match" class="tab-btn" role="tab" aria-selected="false" data-filter="match">
+            Beide dafür <span id="count-match" class="tab-count">0</span>
+          </button>
+          <button type="button" id="tab-open" class="tab-btn" role="tab" aria-selected="false" data-filter="open">
+            Offen <span id="count-open" class="tab-count">0</span>
+          </button>
+          <button type="button" id="tab-done" class="tab-btn" role="tab" aria-selected="false" data-filter="done">
+            Erlebt <span id="count-done" class="tab-count">0</span>
+          </button>
+        </div>
+
+        <div class="search-wrap">
+          <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <input type="search" id="search-input" class="search-input" placeholder="Date, Ort oder Notiz suchen…" aria-label="Dates durchsuchen" />
+        </div>
+      </div>
+
+      <div id="category-chips" class="category-chips" role="group" aria-label="Kategorien">
+        <!-- Rendered by app.js -->
+      </div>
+    </section>
+
+    <!-- Date Cards Grid -->
+    <section id="dates-grid" class="dates-grid" aria-label="Date-Ideen">
+      <!-- Rendered by app.js -->
+    </section>
+  </main>
+
+  <!-- Modal: Add / Edit Date -->
+  <div id="date-modal-backdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="date-modal-title">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="date-modal-title">Neues Date hinzufügen</h2>
+        <button type="button" class="modal-close" data-close-modal="date-modal-backdrop" aria-label="Schließen">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <form id="date-form" class="modal-body">
+        <input type="hidden" id="date-id" />
+
+        <div class="form-group">
+          <label class="form-label" for="date-title">Titel *</label>
+          <input type="text" id="date-title" class="input" required placeholder="z. B. Picknick bei Sonnenuntergang am See" />
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="date-category">Kategorie</label>
+            <select id="date-category" class="select">
+              <option value="Kulinarik">Kulinarik</option>
+              <option value="Abenteuer">Abenteuer</option>
+              <option value="Gemütlich">Gemütlich</option>
+              <option value="Kultur">Kultur</option>
+              <option value="Kurztrip">Kurztrip</option>
+              <option value="Kreativ">Kreativ</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="date-budget">Budget</label>
+            <select id="date-budget" class="select">
+              <option value="€">€ · Günstig</option>
+              <option value="€€" selected>€€ · Mittel</option>
+              <option value="€€€">€€€ · Besonderer Anlass</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="date-location">Ort (optional)</label>
+          <input type="text" id="date-location" class="input" placeholder="z. B. Altstadt, Lieblingscafé, Zuhause…" />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="date-notes">Notizen &amp; Details</label>
+          <textarea id="date-notes" class="textarea" placeholder="Was macht dieses Date besonders? Links, Restaurant-Tipps oder Erinnerungen…"></textarea>
+        </div>
+
+        <div class="toggle-row">
+          <div>
+            <div class="toggle-label">Schon erlebt</div>
+            <div class="toggle-sub">Als Erinnerung markieren und mit Sternen bewerten</div>
+          </div>
+          <input type="checkbox" id="date-done" class="checkbox" />
+        </div>
+
+        <div id="done-fields" class="form-row" hidden>
+          <div class="form-group">
+            <label class="form-label" for="date-done-date">Datum</label>
+            <input type="date" id="date-done-date" class="input" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Sternebewertung</label>
+            <div id="modal-star-rating" class="star-rating" aria-label="Sternebewertung wählen"></div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Fotos hochladen</label>
+          <div id="photo-dropzone" class="upload-zone" tabindex="0" role="button" aria-label="Fotos auswählen oder hierher ziehen">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="margin: 0 auto; color: var(--accent);">
+              <rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>
+            </svg>
+            <p><strong>Fotos auswählen</strong> oder hierher ziehen</p>
+            <input type="file" id="photo-input" accept="image/*" multiple hidden />
+          </div>
+          <div id="modal-photo-thumbs" class="photo-thumbs"></div>
+        </div>
+      </form>
+
+      <div class="modal-footer">
+        <button type="button" id="delete-date-btn" class="btn btn-danger btn-sm" hidden>Löschen</button>
+        <div class="modal-footer-right">
+          <button type="button" class="btn btn-ghost" data-close-modal="date-modal-backdrop">Abbrechen</button>
+          <button type="submit" form="date-form" id="save-date-btn" class="btn btn-primary">Speichern</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Detail View -->
+  <div id="detail-modal-backdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="detail-title">Date-Details</h2>
+        <button type="button" class="modal-close" data-close-modal="detail-modal-backdrop" aria-label="Schließen">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div id="detail-body" class="modal-body">
+        <!-- Rendered by app.js -->
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="detail-edit-btn" class="btn btn-secondary btn-sm">Bearbeiten</button>
+        <div class="modal-footer-right">
+          <button type="button" class="btn btn-primary btn-sm" data-close-modal="detail-modal-backdrop">Schließen</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Zufalls-Date Roulette -->
+  <div id="roulette-modal-backdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="roulette-modal-title">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="roulette-modal-title">Zufalls-Date</h2>
+        <button type="button" class="modal-close" data-close-modal="roulette-modal-backdrop" aria-label="Schließen">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <div class="roulette-filters">
+          <button type="button" class="chip active" data-roulette-mode="open">Alle offenen</button>
+          <button type="button" class="chip" data-roulette-mode="match">Nur „Beide dafür“</button>
+          <select id="roulette-category" class="select" style="width: auto; padding: 0.35rem 0.75rem; font-size: 0.82rem;">
+            <option value="all">Alle Kategorien</option>
+            <option value="Kulinarik">Kulinarik</option>
+            <option value="Abenteuer">Abenteuer</option>
+            <option value="Gemütlich">Gemütlich</option>
+            <option value="Kultur">Kultur</option>
+            <option value="Kurztrip">Kurztrip</option>
+            <option value="Kreativ">Kreativ</option>
+          </select>
+        </div>
+
+        <div id="roulette-stage" class="roulette-stage">
+          <span class="roulette-kicker">Bereit für euer nächstes Date?</span>
+          <h3 id="roulette-result-title" class="roulette-title">Drück auf „Drehen“</h3>
+          <p id="roulette-result-meta" class="roulette-meta">Wir wählen zufällig eine Idee aus eurer Liste.</p>
+          <p id="roulette-result-notes" class="roulette-notes" hidden></p>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" id="roulette-open-detail-btn" class="btn btn-secondary btn-sm" hidden>Details öffnen</button>
+        <div class="modal-footer-right">
+          <button type="button" class="btn btn-ghost" data-close-modal="roulette-modal-backdrop">Schließen</button>
+          <button type="button" id="roulette-spin-btn" class="btn btn-primary">Drehen</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Supabase Live-Sync Setup -->
+  <div id="sync-modal-backdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="sync-modal-title">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="sync-modal-title">Supabase Live-Sync</h2>
+        <button type="button" class="modal-close" data-close-modal="sync-modal-backdrop" aria-label="Schließen">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <div class="info-box">
+          <strong>Echtzeit-Sync für zwei Geräte:</strong> Verbinde ein kostenloses Supabase-Projekt, damit jede Abstimmung, Bewertung und jedes Foto sofort live bei Bianca und dir erscheint.
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="sb-url-input">Supabase Project URL</label>
+          <input type="url" id="sb-url-input" class="input" placeholder="https://dein-projekt.supabase.co" />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="sb-key-input">Supabase Anon Public Key</label>
+          <input type="text" id="sb-key-input" class="input" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." />
+        </div>
+
+        <div class="sync-actions-row">
+          <button type="button" id="sb-connect-btn" class="btn btn-primary btn-sm">Verbinden &amp; Live-Sync starten</button>
+          <button type="button" id="sb-invite-btn" class="btn btn-secondary btn-sm" hidden>Einladungslink für Bianca kopieren</button>
+          <button type="button" id="sb-migrate-btn" class="btn btn-secondary btn-sm" hidden>Lokale Dates hochladen</button>
+          <button type="button" id="sb-disconnect-btn" class="btn btn-danger btn-sm" hidden>Trennen</button>
+        </div>
+
+        <details class="sql-details">
+          <summary>
+            <span>Einmaliges Supabase SQL-Skript (Tabelle, Realtime &amp; Foto-Bucket)</span>
+            <span style="font-size: 0.78rem; color: var(--accent);">Aufklappen</span>
+          </summary>
+          <div class="sql-code-wrap">
+            <pre id="sql-preview" class="sql-code"></pre>
+          </div>
+          <div style="padding: 0.65rem 0.9rem; background: var(--surface-warm); display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
+            <span style="font-size: 0.78rem; color: var(--ink-secondary);">Im Supabase SQL Editor einfügen &amp; „Run“ klicken.</span>
+            <button type="button" id="copy-sql-btn" class="btn btn-secondary btn-sm">SQL kopieren</button>
+          </div>
+        </details>
+      </div>
+
+      <div class="modal-footer">
+        <span id="sync-modal-status" style="font-size: 0.82rem; color: var(--ink-secondary);">Modus: Lokal gespeichert</span>
+        <div class="modal-footer-right">
+          <button type="button" class="btn btn-ghost" data-close-modal="sync-modal-backdrop">Fertig</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lightbox -->
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="Foto-Vollansicht">
+    <button type="button" id="lightbox-close" class="lightbox-close" aria-label="Vollansicht schließen">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+    <img id="lightbox-img" src="" alt="Date-Foto" />
+  </div>
+
+  <!-- Toast Stack -->
+  <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
